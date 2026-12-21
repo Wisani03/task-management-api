@@ -271,3 +271,63 @@ LinkedIn: https://www.linkedin.com/in/wisani-mabunda-4b4964324/
 ---
 
 *Developed as a practical backend development project to strengthen skills in Java, Spring Boot, REST API development, database integration, and application security.*
+
+---
+
+## Announcement Management
+
+The API includes an announcement management module that allows administrators to create, update, publish, archive and restore announcements.
+
+### Announcement Features
+
+- Create draft and published announcements.
+- Retrieve all announcements as an administrator.
+- Retrieve published announcements as an authenticated user.
+- Update announcement titles and messages.
+- Archive announcements without permanently deleting them.
+- Restore archived announcements.
+- Automatically track creation and modification timestamps.
+- Enforce valid announcement lifecycle transitions.
+
+### Announcement Statuses
+
+| Status | Description |
+|---|---|
+| DRAFT | Saved but hidden from ordinary users. |
+| PUBLISHED | Visible to authenticated users. |
+| ARCHIVED | Retained for historical purposes but hidden from the user feed. |
+
+### Announcement API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/admin/announcements` | Create announcement |
+| GET | `/api/admin/announcements` | Retrieve all announcements |
+| GET | `/api/admin/announcements/{id}` | Retrieve announcement by ID |
+| PUT | `/api/admin/announcements/{id}` | Update announcement content |
+| PATCH | `/api/admin/announcements/{id}/archive` | Archive announcement |
+| PATCH | `/api/admin/announcements/{id}/restore` | Restore archived announcement |
+| GET | `/api/announcements` | Retrieve published announcements |
+
+### Announcement Business Rules
+
+- Announcements can only be created as DRAFT or PUBLISHED.
+- Updating an announcement changes its title and message without changing its status.
+- Archiving and restoring are performed through dedicated endpoints.
+- An already archived announcement cannot be archived again.
+- Only archived announcements can be restored.
+- Updating an archived announcement does not automatically publish it.
+- Permanent deletion of announcements is not supported.
+
+### Announcement Testing
+
+The following functionality has been successfully tested using Bruno:
+
+- Announcement creation and validation.
+- Administrator and ordinary-user visibility.
+- Draft and archived announcement filtering.
+- Announcement content updates.
+- Archive and restore operations.
+- Invalid lifecycle transition handling.
+- Automatic timestamp updates.
+
