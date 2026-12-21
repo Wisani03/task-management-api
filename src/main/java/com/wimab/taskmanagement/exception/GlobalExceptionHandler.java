@@ -10,6 +10,8 @@ import com.wimab.taskmanagement.exception.ResourceNotFoundException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.wimab.taskmanagement.exception.InvalidAnnouncementStatusException;
+import com.wimab.taskmanagement.exception.InvalidAnnouncementStateException;
 
 @RestControllerAdvice // this tells spring that this class will handle exceptions across our REST controllers
 public class GlobalExceptionHandler {
@@ -50,6 +52,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     public ResponseEntity<Map<String, Object>> handleEmailAlreadyRegistered(
             EmailAlreadyRegisteredException exception) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        response.put("status", HttpStatus.CONFLICT.value());
+        response.put("message", exception.getMessage());
+
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(InvalidAnnouncementStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidAnnouncementStatus(
+            InvalidAnnouncementStatusException exception) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        response.put("status", HttpStatus.BAD_REQUEST.value());
+        response.put("message", exception.getMessage());
+
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(InvalidAnnouncementStateException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidAnnouncementState(
+            InvalidAnnouncementStateException exception) {
 
         Map<String, Object> response = new HashMap<>();
 
