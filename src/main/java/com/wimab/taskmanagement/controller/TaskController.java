@@ -1,22 +1,24 @@
+
 package com.wimab.taskmanagement.controller;
 
 import com.wimab.taskmanagement.service.TaskService;
+import com.wimab.taskmanagement.entity.Task;
+
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
-import com.wimab.taskmanagement.entity.Task;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import jakarta.validation.Valid;
-import com.wimab.taskmanagement.exception.ResourceNotFoundException;
 import org.springframework.web.bind.annotation.RequestParam;
+
 import org.springframework.security.core.Authentication;
 
+import org.springframework.data.domain.Page;
 
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -24,9 +26,11 @@ public class TaskController {
 
     private final TaskService taskService;
 
-    public TaskController(TaskService taskService){
+    public TaskController(TaskService taskService) {
         this.taskService = taskService;
     }
+
+    // CREATE TASK
 
     @PostMapping
     public Task createTask(
@@ -38,20 +42,35 @@ public class TaskController {
         return taskService.createTask(task, email);
     }
 
+    // GET TASKS WITH PAGINATION, SORTING AND FILTERING
+
     @GetMapping
-    public List<Task> getAllTasks(
+    public Page<Task> getAllTasks(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String priority,
+
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "DESC") String direction,
+
             Authentication authentication) {
 
         String email = authentication.getName();
 
-        return taskService.filterTasks(email, status, priority);
+        return taskService.filterTasks(
+                email,
+                status,
+                priority,
+                page,
+                size,
+                sortBy,
+                direction);
     }
 
-    //@RequestParam allows us to receive values from the URL.
-    //
-    //required = false means the parameter is optional.
+    // GET TASK BY ID
+
     @GetMapping("/{id}")
     public Task getTaskById(
             @PathVariable Long id,
@@ -61,6 +80,9 @@ public class TaskController {
 
         return taskService.getTaskById(id, email);
     }
+
+    // UPDATE TASK
+
     @PutMapping("/{id}")
     public Task updateTask(
             @PathVariable Long id,
@@ -71,6 +93,8 @@ public class TaskController {
 
         return taskService.updateTask(id, task, email);
     }
+
+    // DELETE TASK
 
     @DeleteMapping("/{id}")
     public String deleteTask(
@@ -83,8 +107,4 @@ public class TaskController {
 
         return "Task deleted successfully!";
     }
-
-
-
-
 }
