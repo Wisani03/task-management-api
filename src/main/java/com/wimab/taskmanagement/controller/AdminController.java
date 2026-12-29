@@ -1,13 +1,19 @@
+
 package com.wimab.taskmanagement.controller;
 
 import com.wimab.taskmanagement.dto.UserResponse;
+import com.wimab.taskmanagement.dto.DashboardStatsResponse;
+
 import com.wimab.taskmanagement.service.UserService;
+import com.wimab.taskmanagement.service.AdminService;
+
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import com.wimab.taskmanagement.service.AdminService;
-import com.wimab.taskmanagement.dto.DashboardStatsResponse;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
@@ -18,7 +24,10 @@ public class AdminController {
     private final UserService userService;
     private final AdminService adminService;
 
-    public AdminController(UserService userService, AdminService adminService) {
+    public AdminController(
+            UserService userService,
+            AdminService adminService) {
+
         this.userService = userService;
         this.adminService = adminService;
     }
@@ -28,14 +37,26 @@ public class AdminController {
         return "Welcome to the Admin Dashboard!";
     }
 
-    @GetMapping("/users")
-    public List<UserResponse> getAllUsers() {
-        return userService.getAllUsers();
-    }
 
     @GetMapping("/users/{id}")
     public UserResponse getUserById(@PathVariable Long id) {
         return userService.getUserById(id);
+    }
+
+    @PatchMapping("/users/{id}/deactivate")
+    public UserResponse deactivateUser(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        String administratorEmail = authentication.getName();
+
+        return userService.deactivateUser(id, administratorEmail);
+    }
+
+    @PatchMapping("/users/{id}/activate")
+    public UserResponse activateUser(@PathVariable Long id) {
+
+        return userService.activateUser(id);
     }
 
     @GetMapping("/dashboard/stats")
@@ -43,4 +64,13 @@ public class AdminController {
         return adminService.getDashboardStats();
     }
 
+    @GetMapping("/users")
+    public List<UserResponse> getAllUsers(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) Boolean active) {
+
+        return userService.searchUsers(name, email, role, active);
+    }
 }

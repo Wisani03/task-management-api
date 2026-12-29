@@ -1,22 +1,34 @@
+
 package com.wimab.taskmanagement.service;
 
 import com.wimab.taskmanagement.dto.RegisterRequest;
 import com.wimab.taskmanagement.dto.RegisterResponse;
 import com.wimab.taskmanagement.dto.UserResponse;
-import com.wimab.taskmanagement.entity.User;
-import com.wimab.taskmanagement.exception.EmailAlreadyRegisteredException;
-import com.wimab.taskmanagement.exception.ResourceNotFoundException;
-import com.wimab.taskmanagement.repository.UserRepository;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import com.wimab.taskmanagement.dto.UserProfileResponse;
 import com.wimab.taskmanagement.dto.UpdateProfileRequest;
 import com.wimab.taskmanagement.dto.ChangePasswordRequest;
+
+import com.wimab.taskmanagement.entity.User;
+
+import com.wimab.taskmanagement.exception.EmailAlreadyRegisteredException;
+import com.wimab.taskmanagement.exception.ResourceNotFoundException;
+import com.wimab.taskmanagement.exception.InvalidUserStateException;
+
+import com.wimab.taskmanagement.repository.UserRepository;
+
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 
 import java.util.List;
 
@@ -26,7 +38,10 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder) {
+
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -34,7 +49,8 @@ public class UserService {
     public RegisterResponse registerUser(RegisterRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new EmailAlreadyRegisteredException("Email is already registered");
+            throw new EmailAlreadyRegisteredException(
+                    "Email is already registered");
         }
 
         User user = new User();
@@ -43,6 +59,7 @@ public class UserService {
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER");
+        user.setActive(true);
 
         User savedUser = userRepository.save(user);
 
@@ -55,9 +72,11 @@ public class UserService {
         );
     }
 
-    public User getUserByEmail(String email){
+    public User getUserByEmail(String email) {
+
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("User not found"));
     }
 
     public List<UserResponse> getAllUsers() {
@@ -68,7 +87,8 @@ public class UserService {
                         user.getId(),
                         user.getFullName(),
                         user.getEmail(),
-                        user.getRole()
+                        user.getRole(),
+                        user.isActive()
                 ))
                 .toList();
     }
@@ -79,12 +99,7 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User with ID " + id + " was not found"));
 
-        return new UserResponse(
-                user.getId(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getRole()
-        );
+        return mapToUserResponse(user);
     }
 
     @Transactional(readOnly = true)
@@ -136,7 +151,8 @@ public class UserService {
             );
         }
 
-        if (!request.getNewPassword().equals(request.getConfirmNewPassword())) {
+        if (!request.getNewPassword().equals(
+                request.getConfirmNewPassword())) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -154,9 +170,161 @@ public class UserService {
             );
         }
 
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setPassword(
+                passwordEncoder.encode(request.getNewPassword()));
 
         userRepository.save(user);
     }
 
+    // ADMIN USER MANAGEMENT
+
+    @Transactional
+    public UserResponse deactivateUser(
+            Long id,
+            String administratorEmail) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User with ID " + id + " was not found"));
+
+        if (!user.isActive()) {
+            throw new InvalidUserStateException(
+                    "This account is already inactive");
+        }
+
+        if (user.getEmail().equalsIgnoreCase(administratorEmail)) {
+            throw new InvalidUserStateException(
+                    "You cannot deactivate your own administrator account");
+        }
+
+        if ("ADMIN".equals(user.getRole())) {
+
+            long activeAdmins =
+                    userRepository.countByRoleAndActiveTrue("ADMIN");
+
+            if (activeAdmins <= 1) {
+                throw new InvalidUserStateException(
+                        "The last active administrator cannot be deactivated");
+            }
+        }
+
+        user.setActive(false);
+
+        User savedUser = userRepository.saveAndFlush(user);
+
+        return mapToUserResponse(savedUser);
+    }
+
+    @Transactional
+    public UserResponse activateUser(Long id) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User with ID " + id + " was not found"));
+
+        if (user.isActive()) {
+            throw new InvalidUserStateException(
+                    "This account is already active");
+        }
+
+        user.setActive(true);
+
+        User savedUser = userRepository.saveAndFlush(user);
+
+        return mapToUserResponse(savedUser);
+    }
+
+    private UserResponse mapToUserResponse(User user) {
+
+        return new UserResponse(
+                user.getId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getRole(),
+                user.isActive()
+        );
+    }
+
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> searchUsers(
+            String name,
+            String email,
+            String role,
+            Boolean active) {
+
+        if (role != null && !role.isBlank()) {
+
+            role = role.trim().toUpperCase();
+
+            if (!role.equals("USER") && !role.equals("ADMIN")) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Role must be USER or ADMIN"
+                );
+            }
+        }
+
+        final String searchName =
+                name == null || name.isBlank()
+                        ? null
+                        : name.trim().toLowerCase();
+
+        final String searchEmail =
+                email == null || email.isBlank()
+                        ? null
+                        : email.trim().toLowerCase();
+
+        final String searchRole = role;
+
+        Specification<User> specification = (root, query, criteriaBuilder) -> {
+
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (searchName != null) {
+                predicates.add(
+                        criteriaBuilder.like(
+                                criteriaBuilder.lower(root.get("fullName")),
+                                "%" + searchName + "%"
+                        )
+                );
+            }
+
+            if (searchEmail != null) {
+                predicates.add(
+                        criteriaBuilder.like(
+                                criteriaBuilder.lower(root.get("email")),
+                                "%" + searchEmail + "%"
+                        )
+                );
+            }
+
+            if (searchRole != null) {
+                predicates.add(
+                        criteriaBuilder.equal(
+                                root.get("role"),
+                                searchRole
+                        )
+                );
+            }
+
+            if (active != null) {
+                predicates.add(
+                        criteriaBuilder.equal(
+                                root.get("active"),
+                                active
+                        )
+                );
+            }
+
+            return criteriaBuilder.and(
+                    predicates.toArray(new Predicate[0])
+            );
+        };
+
+        return userRepository.findAll(specification)
+                .stream()
+                .map(this::mapToUserResponse)
+                .toList();
+    }
 }

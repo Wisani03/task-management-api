@@ -1,3 +1,4 @@
+
 package com.wimab.taskmanagement.dto;
 
 public class UserResponse {
@@ -6,15 +7,23 @@ public class UserResponse {
     private String fullName;
     private String email;
     private String role;
+    private boolean active;
 
     public UserResponse() {
     }
 
-    public UserResponse(Long id, String fullName, String email, String role) {
+    public UserResponse(
+            Long id,
+            String fullName,
+            String email,
+            String role,
+            boolean active) {
+
         this.id = id;
         this.fullName = fullName;
         this.email = email;
         this.role = role;
+        this.active = active;
     }
 
     public Long getId() {
@@ -47,5 +56,13 @@ public class UserResponse {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 }

@@ -1,3 +1,4 @@
+
 package com.wimab.taskmanagement.entity;
 
 import jakarta.persistence.Entity;
@@ -23,6 +24,9 @@ public class User {
     private String password;
 
     private String role;
+
+    @Column(nullable = false)
+    private boolean active = true;
 
     public User() {
     }
@@ -65,5 +69,13 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 }

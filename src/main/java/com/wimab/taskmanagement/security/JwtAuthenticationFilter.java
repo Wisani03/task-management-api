@@ -11,7 +11,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.io.IOException;
+
 import tools.jackson.databind.ObjectMapper;
 import com.wimab.taskmanagement.dto.ErrorResponse;
 
@@ -24,6 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public JwtAuthenticationFilter(
             JwtService jwtService,
             CustomUserDetailsService userDetailsService) {
+
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
     }
@@ -45,7 +48,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
             String email = jwtService.extractEmail(token);
 
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+            UserDetails userDetails =
+                    userDetailsService.loadUserByUsername(email);
+
+            if (!userDetails.isEnabled()) {
+
+                SecurityContextHolder.clearContext();
+
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+
+                ErrorResponse errorResponse = new ErrorResponse(
+                        401,
+                        "Unauthorized",
+                        "Your account is inactive. Please contact the administrator."
+                );
+
+                ObjectMapper objectMapper = new ObjectMapper();
+                objectMapper.writeValue(response.getWriter(), errorResponse);
+
+                return;
+            }
 
             if (jwtService.isTokenValid(token, userDetails)
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
@@ -57,11 +80,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 userDetails.getAuthorities()
                         );
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authentication);
             }
 
-        }
-        catch (JwtException | IllegalArgumentException exception) {
+        } catch (JwtException | IllegalArgumentException exception) {
+
             SecurityContextHolder.clearContext();
 
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -75,9 +99,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             ObjectMapper objectMapper = new ObjectMapper();
             objectMapper.writeValue(response.getWriter(), errorResponse);
+
             return;
         }
-
 
         filterChain.doFilter(request, response);
     }

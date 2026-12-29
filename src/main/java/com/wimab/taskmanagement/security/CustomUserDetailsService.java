@@ -1,3 +1,4 @@
+
 package com.wimab.taskmanagement.security;
 
 import com.wimab.taskmanagement.entity.User;
@@ -20,12 +21,14 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) {
 
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("User not found"));
 
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())
                 .password(user.getPassword())
                 .roles(user.getRole())
+                .disabled(!user.isActive())
                 .build();
     }
 }

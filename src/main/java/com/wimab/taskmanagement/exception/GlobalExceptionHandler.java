@@ -6,6 +6,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import com.wimab.taskmanagement.exception.ResourceNotFoundException;
+import com.wimab.taskmanagement.exception.InvalidUserStateException;
 
 import java.util.HashMap;
 import java.util.List;
@@ -76,6 +77,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidAnnouncementStateException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidAnnouncementState(
             InvalidAnnouncementStateException exception) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        response.put("status", HttpStatus.CONFLICT.value());
+        response.put("message", exception.getMessage());
+
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(InvalidUserStateException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidUserState(
+            InvalidUserStateException exception) {
 
         Map<String, Object> response = new HashMap<>();
 
