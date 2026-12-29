@@ -10,6 +10,8 @@ import jakarta.validation.Valid;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.wimab.taskmanagement.dto.DeleteAccountRequest;
+import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/api/users")
@@ -49,5 +51,16 @@ public class UserController {
         userService.changeMyPassword(email, request);
 
         return "Password changed successfully!";
+    }
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteMyAccount(
+            @Valid @RequestBody DeleteAccountRequest request,
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        userService.deleteMyAccount(email, request);
+
+        return ResponseEntity.noContent().build();
     }
 }

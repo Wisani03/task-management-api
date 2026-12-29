@@ -1,4 +1,3 @@
-
 package com.wimab.taskmanagement.repository;
 
 import com.wimab.taskmanagement.entity.User;
@@ -18,4 +17,6 @@ public interface UserRepository extends
     long countByRole(String role);
 
     long countByRoleAndActiveTrue(String role);
+
+    long countByRoleAndActiveTrueAndDeletedFalse(String role);
 }

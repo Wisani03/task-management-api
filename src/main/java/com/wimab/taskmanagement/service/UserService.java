@@ -7,6 +7,7 @@ import com.wimab.taskmanagement.dto.UserResponse;
 import com.wimab.taskmanagement.dto.UserProfileResponse;
 import com.wimab.taskmanagement.dto.UpdateProfileRequest;
 import com.wimab.taskmanagement.dto.ChangePasswordRequest;
+import com.wimab.taskmanagement.dto.DeleteAccountRequest;
 
 import com.wimab.taskmanagement.entity.User;
 
@@ -24,12 +25,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.criteria.Predicate;
-import java.util.ArrayList;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -46,6 +46,8 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    // USER REGISTRATION
+
     public RegisterResponse registerUser(RegisterRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -60,6 +62,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER");
         user.setActive(true);
+        user.setDeleted(false);
 
         User savedUser = userRepository.save(user);
 
@@ -79,17 +82,14 @@ public class UserService {
                         new UsernameNotFoundException("User not found"));
     }
 
+    // ADMIN USER MANAGEMENT
+
     public List<UserResponse> getAllUsers() {
 
         return userRepository.findAll()
                 .stream()
-                .map(user -> new UserResponse(
-                        user.getId(),
-                        user.getFullName(),
-                        user.getEmail(),
-                        user.getRole(),
-                        user.isActive()
-                ))
+                .filter(user -> !user.isDeleted())
+                .map(this::mapToUserResponse)
                 .toList();
     }
 
@@ -99,8 +99,15 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User with ID " + id + " was not found"));
 
+        if (user.isDeleted()) {
+            throw new ResourceNotFoundException(
+                    "User with ID " + id + " was not found");
+        }
+
         return mapToUserResponse(user);
     }
+
+    // USER PROFILE MANAGEMENT
 
     @Transactional(readOnly = true)
     public UserProfileResponse getMyProfile(String email) {
@@ -133,6 +140,8 @@ public class UserService {
                 savedUser.getRole()
         );
     }
+
+    // PASSWORD MANAGEMENT
 
     @Transactional
     public void changeMyPassword(
@@ -176,7 +185,52 @@ public class UserService {
         userRepository.save(user);
     }
 
-    // ADMIN USER MANAGEMENT
+    // USER ACCOUNT DELETION - SOFT DELETE
+
+    @Transactional
+    public void deleteMyAccount(
+            String email,
+            DeleteAccountRequest request) {
+
+        User user = getUserByEmail(email);
+
+        if (user.isDeleted()) {
+            throw new InvalidUserStateException(
+                    "This account has already been deleted");
+        }
+
+        if (!passwordEncoder.matches(
+                request.getCurrentPassword(),
+                user.getPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Current password is incorrect"
+            );
+        }
+
+        // Prevent deletion of the last active administrator.
+        if ("ADMIN".equals(user.getRole())) {
+
+            long activeAdmins =
+                    userRepository.countByRoleAndActiveTrueAndDeletedFalse(
+                            "ADMIN");
+
+            if (activeAdmins <= 1) {
+                throw new InvalidUserStateException(
+                        "The last active administrator cannot delete their account");
+            }
+        }
+
+        // Perform soft deletion.
+        user.setActive(false);
+        user.setDeleted(true);
+        user.setDeletedAt(LocalDateTime.now());
+
+        userRepository.saveAndFlush(user);
+    }
+
+    // ADMIN ACCOUNT DEACTIVATION
 
     @Transactional
     public UserResponse deactivateUser(
@@ -186,6 +240,11 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User with ID " + id + " was not found"));
+
+        if (user.isDeleted()) {
+            throw new InvalidUserStateException(
+                    "A deleted account cannot be deactivated again");
+        }
 
         if (!user.isActive()) {
             throw new InvalidUserStateException(
@@ -200,7 +259,8 @@ public class UserService {
         if ("ADMIN".equals(user.getRole())) {
 
             long activeAdmins =
-                    userRepository.countByRoleAndActiveTrue("ADMIN");
+                    userRepository.countByRoleAndActiveTrueAndDeletedFalse(
+                            "ADMIN");
 
             if (activeAdmins <= 1) {
                 throw new InvalidUserStateException(
@@ -215,12 +275,19 @@ public class UserService {
         return mapToUserResponse(savedUser);
     }
 
+    // ADMIN ACCOUNT ACTIVATION
+
     @Transactional
     public UserResponse activateUser(Long id) {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User with ID " + id + " was not found"));
+
+        if (user.isDeleted()) {
+            throw new InvalidUserStateException(
+                    "A deleted account cannot be reactivated");
+        }
 
         if (user.isActive()) {
             throw new InvalidUserStateException(
@@ -234,6 +301,8 @@ public class UserService {
         return mapToUserResponse(savedUser);
     }
 
+    // MAP USER ENTITY TO RESPONSE
+
     private UserResponse mapToUserResponse(User user) {
 
         return new UserResponse(
@@ -245,6 +314,7 @@ public class UserService {
         );
     }
 
+    // ADMIN USER SEARCH AND FILTERING
 
     @Transactional(readOnly = true)
     public List<UserResponse> searchUsers(
@@ -280,6 +350,11 @@ public class UserService {
         Specification<User> specification = (root, query, criteriaBuilder) -> {
 
             List<Predicate> predicates = new ArrayList<>();
+
+            // Exclude soft-deleted accounts.
+            predicates.add(
+                    criteriaBuilder.isFalse(root.get("deleted"))
+            );
 
             if (searchName != null) {
                 predicates.add(
