@@ -8,6 +8,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface TaskRepository extends JpaRepository<Task, Long> {
@@ -42,4 +44,14 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     Optional<Task> findByIdAndUser(Long id, User user);
 
     long countByStatus(String status);
+
+    // TASK REMINDER QUERIES
+
+    List<Task> findByStatusNotAndDueDate(
+            String status,
+            LocalDate dueDate);
+
+    List<Task> findByStatusNotAndDueDateBefore(
+            String status,
+            LocalDate dueDate);
 }
